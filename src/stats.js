@@ -60,6 +60,19 @@ export const getWeekSummary = (history, exercises, dictionary, active = null, no
   return { start, sessions: sessionKeys.size, saved, today };
 };
 
+// Seuraava treeni kierrossa A → B → C viimeisimmän tallennetun treenin perusteella.
+export const getNextWorkout = (history) => {
+  const order = ['A', 'B', 'C'];
+  let last = null;
+  (history || []).forEach(h => {
+    const time = rowTime(h);
+    if (order.includes(h.workoutType) && !isNaN(time) && (!last || time >= last.time)) {
+      last = { time, type: h.workoutType };
+    }
+  });
+  return last ? order[(order.indexOf(last.type) + 1) % order.length] : 'A';
+};
+
 // Kehitys liikkeittäin: jokaisesta kerrasta suurin paino ja sen sarjojen toistot.
 export const getProgress = (history, name, dictionary) =>
   findHistory(history, name, dictionary).map(s => {

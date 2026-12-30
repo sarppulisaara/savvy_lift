@@ -361,3 +361,7 @@ input[type=number] { -moz-appearance: textfield; appearance: none; }
 .feedback-row-head > span:nth-child(2) { flex: 1; }
 .feedback-index { font-weight: 800; font-variant-numeric: tabular-nums; }
 .feedback-sub { font-size: 0.78rem; opacity: 0.75; margin-left: 54px; }
+
+/* --- SEURAAVA TREENI --- */
+.workout-select-btn.next { outline: 4px solid #000; outline-offset: 4px; }
+.next-tag { display: block; font-size: 0.75rem; letter-spacing: 0.1em; }

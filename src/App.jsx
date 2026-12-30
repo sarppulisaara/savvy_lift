@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import './App.css';
 import { getRecommendation as getRecommendationFromHistory } from './recommendation.js';
-import { getWeekSummary, getProgress, getLastNote, formatDate } from './stats.js';
+import { getWeekSummary, getNextWorkout, getProgress, getLastNote, formatDate } from './stats.js';
 import WeekView from './WeekView';
 import ProgressChart from './ProgressChart';
 import FeedbackDialog from './FeedbackDialog';
@@ -60,7 +60,8 @@ const EXERCISE_DICTIONARY = {
   'Sivuaskelkyykky käsipainolla': ['Lateral lunge', 'Goblet sivuaskelkyykky'],
   'Loitonnus kaapelilla seisten': ['Cable hip abduction'],
   'Kuminauhakävely sivuttain': ['Band walk', 'Monster walk'],
-  'Kylkilankku jalan nostolla': ['Kylkilankku', 'Side plank']
+  'Kylkilankku jalan nostolla': ['Kylkilankku', 'Side plank'],
+  'Jalkaprässi yhdellä jalalla': ['Yhden jalan prässi', 'Single leg press']
 };
 
 // MUUTETTU VAIN TREENIRAKENNE: A/B -> A/B/C
@@ -68,15 +69,15 @@ const WORKOUT_DATA = {
   A: [
     {
       id: 'a1',
-      name: 'Askelkyykky taaksepäin käsipainoilla',
+      name: 'Smith Bulgarian Split Squat',
       muscle: 'Jalat',
       alternatives: [
-        'Smith Bulgarian Split Squat',
         'Bulgarian Split Squat käsipainoilla',
-        'Step-up käsipainoilla'
+        'Askelkyykky taaksepäin käsipainoilla',
+        'Askelkyykky käsipainoilla'
       ],
-      targetReps: '8-12',
-      increment: 1.0
+      targetReps: '6-8',
+      increment: 2.5
     },
     {
       id: 'a2',
@@ -84,7 +85,8 @@ const WORKOUT_DATA = {
       muscle: 'Rinta',
       alternatives: [
         'Penkkipunnerrus käsipainoilla',
-        'Pec Deck'
+        'Pec Deck',
+        'Vinopenkki laitteessa'
       ],
       targetReps: '6-8',
       increment: 2.5
@@ -102,12 +104,14 @@ const WORKOUT_DATA = {
     },
     {
       id: 'a4',
-      name: 'Reiden ojennus',
-      muscle: 'Etureidet',
+      name: 'Reiden koukistus',
+      muscle: 'Takareidet',
       alternatives: [
-        'Jalkaprässi – vaakaprässi'
+        'Selänojennus lisäpainolla',
+        'Reiden ojennus',
+        'SJMV'
       ],
-      targetReps: '12-15',
+      targetReps: '10-12',
       increment: 2.5
     },
     {
@@ -115,24 +119,14 @@ const WORKOUT_DATA = {
       name: 'Vipunostot sivulle',
       muscle: 'Olkapäät',
       alternatives: [
-        'Pystysoutu leveällä'
+        'Pystysoutu leveällä',
+        'Vipunostot käsipainoilla'
       ],
       targetReps: '12-15',
       increment: 0.5
     },
     {
       id: 'a6',
-      name: 'Russian twist',
-      muscle: 'Core',
-      alternatives: [
-        'Vatsarutistus jumppapallolla',
-        'Istumaannousu lisäpainon kanssa'
-      ],
-      targetReps: '12-20',
-      increment: 1.0
-    },
-    {
-      id: 'a7',
       name: 'Loitonnus kaapelilla seisten',
       muscle: 'Lantio',
       alternatives: [
@@ -159,14 +153,15 @@ const WORKOUT_DATA = {
     },
     {
       id: 'b2',
-      name: 'Jalkaprässi (pystysuora / 45°)',
+      name: 'Step-up käsipainoilla',
       muscle: 'Jalat',
       alternatives: [
-        'Jalkaprässi – vaakaprässi',
-        'Reiden ojennus'
+        'Askelkyykky taaksepäin käsipainoilla',
+        'Jalkaprässi (pystysuora / 45°)',
+        'Jalkaprässi – vaakaprässi'
       ],
-      targetReps: '8-10',
-      increment: 5.0
+      targetReps: '8-12',
+      increment: 1.0
     },
     {
       id: 'b3',
@@ -183,35 +178,37 @@ const WORKOUT_DATA = {
     },
     {
       id: 'b4',
-      name: 'Yhden käden pystypunnerrus istuen',
+      name: 'Pystypunnerrus käsipainoilla',
       muscle: 'Olkapäät',
       alternatives: [
         'Arnold Press',
-        'Pystypunnerrus käsipainoilla',
-        'Penkkipunnerrus käsipainoilla'
+        'Pystypunnerrus laitteessa',
+        'Yhden käden pystypunnerrus istuen'
       ],
       targetReps: '8-10',
       increment: 1.0
     },
     {
       id: 'b5',
-      name: 'Voimapyörä',
-      muscle: 'Core',
+      name: 'Hammer Curl',
+      muscle: 'Hauis',
       alternatives: [
-        'Dead Bug'
+        'Hauiskääntö käsipainoilla'
       ],
-      targetReps: '10-15',
+      targetReps: '10-12',
       increment: 1.0
     },
     {
       id: 'b6',
-      name: 'Kuminauhakävely sivuttain',
+      name: 'Kylkilankku jalan nostolla',
       muscle: 'Lantio',
       alternatives: [
+        'Kuminauhakävely sivuttain',
         'Sivuaskelkyykky käsipainolla',
-        'Kylkilankku jalan nostolla'
+        'Voimapyörä',
+        'Russian twist'
       ],
-      targetReps: '12-20',
+      targetReps: '20-45', // aika sekunteina
       increment: 0
     }
   ],
@@ -219,27 +216,27 @@ const WORKOUT_DATA = {
   C: [
     {
       id: 'c1',
-      name: 'SJMV',
+      name: 'Yhden jalan romanialainen maastaveto',
       muscle: 'Takaketju',
       alternatives: [
+        'SJMV',
         'Selänojennus lisäpainolla',
-        'Reiden koukistus',
-        'Yhden jalan romanialainen maastaveto'
+        'Reiden koukistus'
       ],
-      targetReps: '8-10',
-      increment: 5.0
+      targetReps: '8-12',
+      increment: 2.0
     },
     {
       id: 'c2',
-      name: 'Vinopenkki laitteessa',
-      muscle: 'Rinta',
+      name: 'Jalkaprässi yhdellä jalalla',
+      muscle: 'Jalat',
       alternatives: [
-        'Chest Press (laite)',
-        'Penkkipunnerrus käsipainoilla',
-        'Pec Deck'
+        'Jalkaprässi – vaakaprässi',
+        'Jalkaprässi (pystysuora / 45°)',
+        'Reiden ojennus'
       ],
-      targetReps: '8-10',
-      increment: 2.5
+      targetReps: '8-12',
+      increment: 5.0
     },
     {
       id: 'c3',
@@ -256,6 +253,18 @@ const WORKOUT_DATA = {
     },
     {
       id: 'c4',
+      name: 'Penkkipunnerrus käsipainoilla',
+      muscle: 'Rinta',
+      alternatives: [
+        'Vinopenkki laitteessa',
+        'Chest Press (laite)',
+        'Pec Deck'
+      ],
+      targetReps: '6-8',
+      increment: 2.5
+    },
+    {
+      id: 'c5',
       name: 'Face Pull',
       muscle: 'Takaolkapää',
       alternatives: [
@@ -266,7 +275,7 @@ const WORKOUT_DATA = {
       increment: 1.0
     },
     {
-      id: 'c5',
+      id: 'c6',
       name: 'Push Down',
       muscle: 'Ojentajat',
       alternatives: [
@@ -276,25 +285,15 @@ const WORKOUT_DATA = {
       increment: 2.5
     },
     {
-      id: 'c6',
-      name: 'Jalkojen nostot selinmakuulla',
+      id: 'c7',
+      name: 'Dead Bug',
       muscle: 'Core',
       alternatives: [
+        'Jalkojen nostot selinmakuulla',
         'Vatsarutistus jumppapallolla',
         'Istumaannousu lisäpainon kanssa'
       ],
-      targetReps: '10-15',
-      increment: 1.0
-    },
-    {
-      id: 'c7',
-      name: 'Kylkilankku jalan nostolla',
-      muscle: 'Lantio',
-      alternatives: [
-        'Loitonnus kaapelilla seisten',
-        'Kuminauhakävely sivuttain'
-      ],
-      targetReps: '20-45', // aika sekunteina
+      targetReps: '20-30',
       increment: 0
     }
   ]
@@ -303,6 +302,15 @@ const WORKOUT_DATA = {
 // Liikkeitä jotka eivät ole minkään treenipäivän pääliike, mutta löytyvät silti
 // "+ LISÄÄ LIIKE" -valikosta. Lisää tähän uusia rivejä sitä mukaa kun liikkeitä tulee lisää.
 const EXTRA_EXERCISES = [
+  { name: 'Reiden ojennus', muscle: 'Etureidet', targetReps: '12-15', increment: 2.5 },
+  { name: 'Russian twist', muscle: 'Core', targetReps: '12-20', increment: 1.0 },
+  { name: 'Jalkaprässi (pystysuora / 45°)', muscle: 'Jalat', targetReps: '8-10', increment: 5.0 },
+  { name: 'Jalkaprässi yhdellä jalalla', muscle: 'Jalat', targetReps: '8-12', increment: 5.0 }, // heikompi puoli ensin
+  { name: 'Yhden käden pystypunnerrus istuen', muscle: 'Olkapäät', targetReps: '8-10', increment: 1.0 },
+  { name: 'Voimapyörä', muscle: 'Core', targetReps: '10-15', increment: 1.0 },
+  { name: 'SJMV', muscle: 'Takaketju', targetReps: '8-10', increment: 5.0 },
+  { name: 'Vinopenkki laitteessa', muscle: 'Rinta', targetReps: '8-10', increment: 2.5 },
+  { name: 'Jalkojen nostot selinmakuulla', muscle: 'Core', targetReps: '10-15', increment: 1.0 },
   { name: 'Smith Bulgarian Split Squat', muscle: 'Jalat', targetReps: '6-8', increment: 2.5 },
   { name: 'Askelkyykky taaksepäin käsipainoilla', muscle: 'Jalat', targetReps: '8-12', increment: 1.0 },
   { name: 'Step-up käsipainoilla', muscle: 'Jalat', targetReps: '8-12', increment: 1.0 },
@@ -440,6 +448,8 @@ function App() {
     [sheetsHistory, activeWorkout]
   );
 
+  const nextWorkout = getNextWorkout(sheetsHistory);
+
   const chartModal = chartFor && (
     <ProgressChart
       name={chartFor}
@@ -516,6 +526,8 @@ function App() {
         throw new Error(text || `HTTP ${res.status}`);
       }
       alert(text.includes("palaute ei") ? "Treeni tallennettu, mutta palaute ei tallentunut." : "Tallennettu!");
+      // Juuri tallennettu treeni näkyy heti viikkonäkymässä ja seuraavan treenin valinnassa.
+      setSheetsHistory(prev => [...prev, ...payload.filter(row => row.type !== 'feedback')]);
       localStorage.removeItem(DRAFT_KEY);
       setShowFeedbackDialog(false);
       setActiveWorkout(null);
@@ -530,9 +542,12 @@ function App() {
       <div className="container center-view">
         <div className="main-logo-box"><h1 className="glock-text savvy-logo">SAVVY LIFT</h1></div>
         <div className="start-actions">
-          <button className="workout-select-btn a-btn" onClick={() => startWorkout('A')}>TREENI A</button>
-          <button className="workout-select-btn b-btn" onClick={() => startWorkout('B')}>TREENI B</button>
-          <button className="workout-select-btn c-btn" onClick={() => startWorkout('C')}>TREENI C</button>
+          {['A', 'B', 'C'].map(t => (
+            <button key={t} className={`workout-select-btn ${t.toLowerCase()}-btn${t === nextWorkout ? ' next' : ''}`} onClick={() => startWorkout(t)}>
+              TREENI {t}
+              {t === nextWorkout && <span className="next-tag">SEURAAVA</span>}
+            </button>
+          ))}
           <button className="workout-select-btn d-btn" onClick={() => setShowFeedbackView(true)}>PALAUTE</button>
         </div>
         <WeekView summary={weekSummary} muscleOrder={MUSCLE_ORDER} loading={historyLoading} />
